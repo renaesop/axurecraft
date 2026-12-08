@@ -1,4 +1,6 @@
 import {canvasSessionDirty,type CanvasSession} from './canvas-session.ts';
+import {CanvasTextStyleControls} from './canvas-text-style-controls.tsx';
+import {setCanvasTextStyle} from './canvas-text-style.ts';
 import {layerLocked} from './canvas-layers.ts';
 import {reorderLayers,setLayerFlag,type LayerCommand} from './canvas-layer-actions.ts';
 import {canvasBase} from './canvas-structure.ts';
@@ -172,6 +174,10 @@ export function FlowCanvas({page,sourceSha256,initialSession,onSessionChange}:{p
    {!canvasResizable(active.id,index)&&<p>此对象暂不支持尺寸编辑</p>}
    {!canvasMovable(active.id,index)&&<p>此对象的位置为只读</p>}
    {active.content.flatMap((c,ci)=>c.kind==='text'?c.paragraphs.flatMap((p,pi)=>p.runs.map((run,ri)=><label key={ci+':'+pi+':'+ri}>文字 {ci+1}.{pi+1}.{ri+1}<textarea aria-label={'文字 '+(ci+1)+'.'+(pi+1)+'.'+(ri+1)} disabled={!canvasTextEditable(active.id,index)||layerLocked(active.id,state.layers,index)} value={run.text} onChange={e=>{const edit={id:active.id,content:ci,paragraph:pi,run:ri,text:e.target.value};commit({...state,texts:[...state.texts.filter(t=>!(t.id===edit.id&&t.content===ci&&t.paragraph===pi&&t.run===ri)),edit]});}}/></label>)):[])}
+   {active.content.flatMap((c,ci)=>c.kind==='text'?c.paragraphs.flatMap((p,pi)=>p.runs.map((_run,ri)=><CanvasTextStyleControls
+    key={active.id+':style:'+ci+':'+pi+':'+ri} target={{id:active.id,content:ci,paragraph:pi,run:ri}} styles={state.textStyles}
+    disabled={!canvasTextEditable(active.id,index)||layerLocked(active.id,state.layers,index)}
+    onChange={patch=>{try{commit(setCanvasTextStyle(page,state,{id:active.id,content:ci,paragraph:pi,run:ri},patch));}catch(error){setMessage(String(error));}}}/>)):[])}
    </>:<p>选择画布对象或目录项后编辑。拖动对象移动，拖动空白处平移，滚轮缩放。</p>}
   </aside>
   </div>

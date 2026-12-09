@@ -64,7 +64,7 @@ export function deleteCanvasObjects(page:Page,state:CanvasState,ids:string[]):Ca
  const objects=state.objects??{added:[],removed:[]};
  // Remove descendants through their root; do not record table cells as independent deletions.
  const removed=selectionRoots([...deleted],index);
- const next={...state,moves:state.moves.filter(e=>!deleted.has(e.id)),texts:state.texts.filter(e=>!deleted.has(e.id)),...(state.textStyles?{textStyles:state.textStyles.filter(e=>!deleted.has(e.id))}:{}),sizes:(state.sizes??[]).filter(e=>!deleted.has(e.id)),objects:{...objects,removed:[...new Set([...objects.removed,...removed])]}};
+ const next={...state,moves:state.moves.filter(e=>!deleted.has(e.id)),texts:state.texts.filter(e=>!deleted.has(e.id)),...(state.textStyles?{textStyles:state.textStyles.filter(e=>!deleted.has(e.id))}:{}),...(state.paragraphStyles?{paragraphStyles:state.paragraphStyles.filter(e=>!deleted.has(e.id))}:{}),sizes:(state.sizes??[]).filter(e=>!deleted.has(e.id)),objects:{...objects,removed:[...new Set([...objects.removed,...removed])]}};
  const base=canvasBase(page,next.objects);if(state.layers)Object.assign(next,{layers:reconcileLayers(base,state.layers,canvasIndex(base))});
  editCanvas(page,next);return next;
 }

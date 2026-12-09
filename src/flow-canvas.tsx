@@ -1,3 +1,4 @@
+import {CanvasBatchSizeControls} from './canvas-batch-size-controls.tsx';
 import {CanvasTableControls} from './canvas-table-controls.tsx';
 import {canvasTableEditable,setCanvasTableTrack,resetCanvasTableTracks} from './canvas-table-tracks.ts';
 import {setCanvasParagraphAlignment,sameParagraph,type ParagraphAlignment} from './canvas-paragraph.ts';
@@ -11,7 +12,7 @@ import {canvasBase} from './canvas-structure.ts';
 import {createCanvasObject,duplicateCanvasObjects,deleteCanvasObjects,type CanvasTool} from './canvas-objects.ts';
 import {createElement, useMemo, useEffect, useLayoutEffect, useRef, useState, type ReactNode} from 'react';
 import {ReactFlow, Controls, Background, NodeResizer, Handle, Position, applyNodeChanges, type Node, type Edge, type NodeProps, type EdgeProps, type NodeChange} from '@xyflow/react';
-import {selectAllCanvasObjects,arrangeSelection,translateSelection,selectionRoots,type CanvasArrange} from './canvas-selection.ts';
+import {canvasSelectionResizable,resizeSelection,selectAllCanvasObjects,arrangeSelection,translateSelection,selectionRoots,type CanvasArrange} from './canvas-selection.ts';
 import {materializePage} from './repeater-model.ts';
 import type {Page, Widget} from './model.ts';
 import {widgetElement, type ElementNode} from './render-tree.ts';
@@ -153,6 +154,7 @@ export function FlowCanvas({page,sourceSha256,initialSession,onSessionChange}:{p
  const layerAction=(command:LayerCommand|'hide'|'show'|'lock'|'unlock')=>{try{
   commit(command==='hide'||command==='show'?setLayerFlag(page,state,selected,'hidden',command==='hide'):command==='lock'||command==='unlock'?setLayerFlag(page,state,selected,'locked',command==='lock'):reorderLayers(page,state,selected,command));
  }catch(e){setMessage(String(e));}};
+ const batchSizeAllowed=canvasSelectionResizable(selected,index)&&!selected.some(id=>layerLocked(id,state.layers,index));
  const active=selected.length===1?index.get(selected[0])?.widget:undefined;
  const choose=(id:string,add:boolean)=>setSelected(previous=>add?previous.includes(id)?previous.filter(x=>x!==id):[...previous,id]:[id]);
  const arrange=(mode:CanvasArrange)=>{try{commit(arrangeSelection(page,state,selected,mode));}catch(e){setMessage(String(e));}};
@@ -194,6 +196,9 @@ export function FlowCanvas({page,sourceSha256,initialSession,onSessionChange}:{p
    {!!selected.length&&<div aria-label="图层操作">{([['front','置顶'],['back','置底'],['forward','上移一层'],['backward','下移一层'],['hide','隐藏对象'],['show','取消隐藏'],['lock','锁定对象'],['unlock','解锁对象']] as const).map(([command,label])=><button key={command} onClick={()=>layerAction(command)}>{label}</button>)}</div>}
    {selected.some(id=>layerLocked(id,state.layers,index))&&<p>对象或其父子项已锁定，请在目录中选择并解锁。</p>}
    {selected.length>1&&<><p>已选择 {selected.length} 个对象</p><p>按 Shift / Ctrl / Cmd 点击增减选择；Shift 拖动空白处框选。方向键批量移动。</p>
+    <CanvasBatchSizeControls key={JSON.stringify(selected)} disabled={!batchSizeAllowed} onChange={(axis,value)=>{try{commit(resizeSelection(page,state,selected,axis,value));}catch(error){setMessage(String(error));}}}/>
+    {!batchSizeAllowed&&<p>所选对象包含锁定或不支持整体缩放的对象，不能批量修改尺寸。</p>}
+
     {([['left','左对齐'],['center','水平居中'],['right','右对齐'],['top','顶对齐'],['middle','垂直居中'],['bottom','底对齐'],['horizontal','水平等距'],['vertical','垂直等距']] as [CanvasArrange,string][]).map(([mode,label])=><button key={mode} onClick={()=>arrange(mode)}>{label}</button>)}
    </>}
    {active?<><strong>{active.name||active.id}</strong>

@@ -1,6 +1,6 @@
 import {assertLayerEditable} from './canvas-layers.ts';
 import type {Page} from './model.ts';
-import {canvasIndex,canvasMovable,editCanvas,type CanvasEntry,type CanvasState} from './flow-canvas-model.ts';
+import {canvasIndex,canvasMovable,canvasResizable,resizeCanvasBatch,editCanvas,type CanvasEntry,type CanvasState} from './flow-canvas-model.ts';
 
 export type CanvasArrange='left'|'center'|'right'|'top'|'middle'|'bottom'|'horizontal'|'vertical';
 /** Ancestors carry their selected descendants, so no object moves twice. */
@@ -48,4 +48,19 @@ export function arrangeSelection(page:Page,state:CanvasState,ids:string[],mode:C
 /** Select visible top-level objects; containers remain units and locks still guard edits. */
 export function selectAllCanvasObjects(page:Page):string[]{
  return page.widgets.filter(w=>w.css.display!=='none').map(w=>w.id);
+}
+
+
+export function canvasSelectionResizable(ids:string[],index:Map<string,CanvasEntry>):boolean {
+ return ids.length>0&&ids.every(id=>index.has(id))&&selectionRoots(ids,index).every(id=>canvasResizable(id,index));
+}
+/** Uniformly set one dimension; disjoint roots and their descendants form a single transaction. */
+export function resizeSelection(page:Page,state:CanvasState,ids:string[],axis:'width'|'height',value:number):CanvasState {
+ if(!['width','height'].includes(axis)||!Number.isFinite(value)||value<1)throw new Error('Invalid selection size');
+ const {index,roots}=selection(page,state,ids);
+ if(!canvasSelectionResizable(roots,index))throw new Error('Selection contains read-only sizes');
+ return resizeCanvasBatch(page,state,roots.map(id=>{
+  const w=index.get(id)!.widget;
+  return {size:{id,width:axis==='width'?value:w.width,height:axis==='height'?value:w.height}};
+ }));
 }

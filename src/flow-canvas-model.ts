@@ -175,17 +175,32 @@ export function restoreCanvasState(json:string,page:Page,sourceSha256:string):Ca
  const state={moves,texts,...(sizes?.length?{sizes}: {}),...(objects?{objects}:{}),...(['axurecraft-canvas@5','axurecraft-canvas@6','axurecraft-canvas@7','axurecraft-canvas@8'].includes(d.schema)&&d.layers!==undefined?{layers:d.layers as CanvasLayers}:{}),...(['axurecraft-canvas@6','axurecraft-canvas@7','axurecraft-canvas@8'].includes(d.schema)&&d.textStyles!==undefined?{textStyles:d.textStyles as CanvasTextStyle[]}:{}),...(['axurecraft-canvas@7','axurecraft-canvas@8'].includes(d.schema)&&d.paragraphStyles!==undefined?{paragraphStyles:d.paragraphStyles as CanvasParagraphStyle[]}:{}),...(d.schema==='axurecraft-canvas@8'&&d.tables!==undefined?{tables:d.tables as CanvasTableTracks[]}:{})};editCanvas(page,state);return state;
 }
 
-/** Update a size transaction relative to the current view, including explicit child overrides. */
+/** Update disjoint roots together, evaluating page geometry only before and after the batch. */
+export function resizeCanvasBatch(page:Page,state:CanvasState,changes:{size:CanvasSize;position?:Point}[]):CanvasState {
+ if(!changes.length)return state;
+ const index=canvasIndex(editCanvas(page,state)),ids=new Set(changes.map(c=>c.size.id));
+ if(ids.size!==changes.length)throw new Error('Overlapping canvas size targets');
+ assertLayerEditable([...ids],state.layers,index);
+ for(const id of ids){
+  if(!canvasResizable(id,index))throw new Error('Read-only canvas size');
+  let parent=index.get(id)!.parent;
+  while(parent){if(ids.has(parent))throw new Error('Overlapping canvas size targets');parent=index.get(parent)!.parent;}
+ }
+ const moves=new Map(state.moves.map(m=>[m.id,{...m}])),sizes=new Map((state.sizes??[]).map(s=>[s.id,{...s}]));
+ for(const {size,position} of changes){
+  const entry=index.get(size.id)!,sx=size.width/entry.widget.width,sy=size.height/entry.widget.height;
+  const visit=(w:Widget)=>{for(const child of w.children??[]){
+   const move=moves.get(child.id),override=sizes.get(child.id);
+   if(move){move.x*=sx;move.y*=sy;}
+   if(override){override.width*=sx;override.height*=sy;}
+   visit(child);
+  }};visit(entry.widget);
+  if(position)moves.set(size.id,{id:size.id,...position});
+  sizes.delete(size.id);sizes.set(size.id,{...size});
+ }
+ const next={...state,moves:[...moves.values()],sizes:[...sizes.values()]};editCanvas(page,next);return next;
+}
+/** Single-object controls use the same transaction and explicit-child scaling as batch controls. */
 export function resizeCanvasState(page:Page,state:CanvasState,size:CanvasSize,position?:Point):CanvasState {
- const index=canvasIndex(editCanvas(page,state)),entry=index.get(size.id);
- assertLayerEditable([size.id],state.layers,index);
- if(!entry||!canvasResizable(size.id,index))throw new Error('Read-only canvas size');
- const sx=size.width/entry.widget.width,sy=size.height/entry.widget.height;
- const descendants=new Set<string>();
- const visit=(w:Widget)=>{for(const child of w.children??[]){descendants.add(child.id);visit(child);}};visit(entry.widget);
- const moves=state.moves.map(m=>descendants.has(m.id)?{...m,x:m.x*sx,y:m.y*sy}:{...m});
- if(position){const i=moves.findIndex(m=>m.id===size.id),move={id:size.id,...position};if(i<0)moves.push(move);else moves[i]=move;}
- const sizes=(state.sizes??[]).filter(s=>s.id!==size.id).map(s=>descendants.has(s.id)?{...s,width:s.width*sx,height:s.height*sy}:{...s});
- sizes.push(size);
- const next={...state,moves,sizes};editCanvas(page,next);return next;
+ return resizeCanvasBatch(page,state,[{size,position}]);
 }

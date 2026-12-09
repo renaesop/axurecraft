@@ -1,0 +1,80 @@
+import assert from 'node:assert/strict';
+import {readFileSync,mkdirSync,writeFileSync} from 'node:fs';
+import {resolve,join} from 'node:path';
+import {pathToFileURL} from 'node:url';
+import {chromium} from 'playwright-core';
+import {parseSemanticProject} from '../src/semantic.ts';
+import {writeFlowCanvas} from '../src/flow-canvas-export.ts';
+import {canvasTableTracksCase} from '../tests/fixtures/canvas-table-tracks.ts';
+
+const project=parseSemanticProject(readFileSync('examples/hello.project.json','utf8'));
+const first=canvasTableTracksCase(),other=structuredClone(first);other.id='other-table-page';other.name='另一页';
+project.pages=[first,other];const out=resolve('output/canvas-table-tracks-check');mkdirSync(out,{recursive:true});await writeFlowCanvas(project,out);
+const browser=await chromium.launch({executablePath:process.env.CHROME_PATH??'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',headless:true});
+const page=await browser.newPage({viewport:{width:1600,height:1100},acceptDownloads:true}),errors:string[]=[],requests:string[]=[];
+page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());page.on('request',r=>{if(/^https?:/.test(r.url()))requests.push(r.url());});
+const choose=async(id:string)=>page.locator(`[data-object-id="${id}"]`).click();
+const button=(name:string)=>page.getByRole('button',{name,exact:true});
+const input=(name:string)=>page.getByLabel(name,{exact:true});
+const fill=async(name:string,value:string)=>{await input(name).fill(value);await input(name).press('Enter');};
+const box=async(id:string)=>page.locator(`[id="${id}"]`).evaluate(el=>{const s=getComputedStyle(el);return [s.left,s.top,s.width,s.height];});
+const save=async(name:string)=>{const event=page.waitForEvent('download');await button('保存画布').click();await (await event).saveAs(join(out,name));return JSON.parse(readFileSync(join(out,name),'utf8'));};
+const endpoints=async(id:string,expected:[number,number][])=>{
+ const surface=(await page.locator('.flow-surface').boundingBox())!;
+ const view=await page.locator('.react-flow__viewport').evaluate(n=>{const m=new DOMMatrixReadOnly(getComputedStyle(n).transform);return {x:m.e,y:m.f,zoom:m.a};});
+ const ends=await page.locator(`[id="${id}"] svg > path`).first().evaluate(p=>{const path=p as SVGPathElement;return [path.getPointAtLength(0),path.getPointAtLength(path.getTotalLength())].map(point=>{const q=point.matrixTransform(path.getScreenCTM()!);return {x:q.x,y:q.y};});});
+ expected.forEach(([x,y],i)=>assert.ok(Math.hypot(ends[i].x-surface.x-view.x-x*view.zoom,ends[i].y-surface.y-view.y-y*view.zoom)<.75,`${id} endpoint ${i} must match the literal expected canvas position`));
+};
+try{
+ await page.goto(pathToFileURL(join(out,'index.html')).href);await choose('table');
+ const cells=await page.locator('#table [role=cell]').evaluateAll(nodes=>nodes.map(n=>({id:n.id,text:n.textContent,left:getComputedStyle(n).getPropertyValue('--rp-cell-left-width'),right:getComputedStyle(n).getPropertyValue('--rp-cell-right-width')})));
+ assert.deepEqual(await box('cell-3'),['80px','30px','120px','50px']);
+ await fill('行高 1','0');await page.getByRole('status').filter({hasText:'Invalid canvas table track'}).waitFor();
+ assert.equal(await input('行高 1').inputValue(),'30');assert.equal(await button('撤销').isDisabled(),true);
+ await input('行高 1').fill('99');await input('行高 1').press('Escape');assert.equal(await input('行高 1').inputValue(),'30');
+ await fill('行高 1','40');await button('撤销').click();assert.equal(await input('行高 1').inputValue(),'30');
+ await button('重做').click();assert.equal(await input('行高 1').inputValue(),'40');
+ await fill('行高 2','60');await fill('列宽 1','100');await fill('列宽 2','150');
+ assert.equal(await input('W').inputValue(),'250');assert.equal(await input('H').inputValue(),'100');
+ assert.deepEqual(await box('cell-0'),['0px','0px','100px','40px']);
+ assert.deepEqual(await box('cell-1'),['100px','0px','150px','40px']);
+ assert.deepEqual(await box('cell-2'),['0px','40px','100px','60px']);
+ assert.deepEqual(await box('cell-3'),['100px','40px','150px','60px']);
+ assert.deepEqual(await page.locator('#table [role=cell]').evaluateAll(nodes=>nodes.map(n=>({id:n.id,text:n.textContent,left:getComputedStyle(n).getPropertyValue('--rp-cell-left-width'),right:getComputedStyle(n).getPropertyValue('--rp-cell-right-width')}))),cells);
+ await endpoints('table-edge',[[350,130],[370,120]]);await endpoints('cell-edge',[[350,150],[370,200]]);
+ await button('恢复原表格轨道').click();assert.equal(await input('列宽 1').inputValue(),'80');assert.equal(await input('W').inputValue(),'200');
+ await button('撤销').click();assert.equal(await input('列宽 1').inputValue(),'100');
+ // Blur commits to the prior table before selection changes.
+ await input('列宽 1').fill('110');await choose('nested-table');assert.equal(await input('列宽 1').inputValue(),'80');
+ await fill('列宽 1','110');await fill('行高 1','40');
+ assert.deepEqual(await box('nested-cell-3'),['110px','40px','120px','50px']);
+ await endpoints('nested-edge',[[650,395],[700,450]]);
+ await choose('table');assert.equal(await input('列宽 1').inputValue(),'110');
+ await choose('cell-3');await button('锁定对象').click();await choose('table');assert.equal(await input('行高 1').isDisabled(),true);
+ await choose('cell-3');await button('解锁对象').click();
+ await choose('group');await button('锁定对象').click();await choose('nested-table');assert.equal(await input('列宽 1').isDisabled(),true);
+ await choose('group');await button('解锁对象').click();
+ await choose('table');await button('复制对象').click();const copy=await page.locator('[data-object-id][aria-pressed=true]').getAttribute('data-object-id');assert.ok(copy);
+ assert.equal(await input('列宽 1').inputValue(),'110');await choose('table');await fill('列宽 1','120');
+ await choose(copy);assert.equal(await input('列宽 1').inputValue(),'110');
+ await choose('table');await button('删除对象').click();assert.equal(await page.locator('#cell-edge').count(),0);
+ const deleted=await save('deleted.canvas.json');assert.ok(!deleted.tables.some((t:{id:string})=>t.id==='table'));
+ await button('撤销').click();await choose('table');await button('锁定对象').click();
+ const saved=await save('tracks.canvas.json');assert.equal(saved.schema,'axurecraft-canvas@8');
+ assert.deepEqual(saved.tables,[{id:'table',rowHeights:[40,60],columnWidths:[120,150]},{id:'nested-table',rowHeights:[40,50],columnWidths:[110,120]}]);
+ await input('页面').selectOption('other-table-page');await choose('table');assert.equal(await input('列宽 1').inputValue(),'80');
+ await input('页面').selectOption('table-tracks');await choose('table');assert.equal(await input('列宽 1').inputValue(),'120');assert.equal(await input('列宽 1').isDisabled(),true);
+ await page.reload();await input('打开画布').setInputFiles(join(out,'tracks.canvas.json'));await page.getByRole('status').filter({hasText:'画布已恢复'}).waitFor();await choose('table');
+ assert.equal(await input('列宽 1').inputValue(),'120');assert.equal(await input('列宽 1').isDisabled(),true);
+ assert.deepEqual(await box('cell-3'),['120px','40px','150px','60px']);
+ await endpoints('cell-edge',[[370,150],[370,200]]);await endpoints('nested-edge',[[650,395],[700,450]]);
+ await choose(copy);assert.equal(await input('列宽 1').inputValue(),'110');
+ assert.deepEqual(await save('again.canvas.json'),saved);
+ for(const [name,tables] of [['invalid',[{id:'table',rowHeights:[-1,60],columnWidths:[120,150]}]],['count',[{id:'table',rowHeights:[40],columnWidths:[120,150]}]]] as const){
+  writeFileSync(join(out,name+'.json'),JSON.stringify({...saved,tables}));await input('打开画布').setInputFiles(join(out,name+'.json'));
+  await page.getByRole('status').filter({hasText:'Invalid canvas table tracks'}).waitFor();assert.deepEqual(await save(name+'-after.canvas.json'),saved);
+ }
+ assert.deepEqual(errors,[]);assert.deepEqual(requests,[]);
+ const report={trackInputs:true,cellLayout:true,cellBorders:true,tableAttachments:true,nestedCellAttachments:true,freeEnds:true,undoReset:true,blurTarget:true,lockGuards:true,copyDelete:true,pageSessions:true,saveReload:true,invalidImports:true,errors};
+ writeFileSync(join(out,'validation.json'),JSON.stringify(report,null,2));console.log(report);
+}finally{await browser.close();}

@@ -43,7 +43,7 @@ export async function checkCanvasParagraphs(page:Page,out:string):Promise<void> 
  const deleted=await save('paragraph-deleted.canvas.json');assert.ok(!deleted.paragraphStyles.some((r:{id:string})=>r.id==='isolated'));
  await button('撤销').click();await choose('isolated');assert.equal(await alignment(),'left');
  await button('锁定对象').click();assert.equal(await control().isDisabled(),true);
- const saved=await save('paragraph.canvas.json');assert.equal(saved.schema,'axurecraft-canvas@7');
+ const saved=await save('paragraph.canvas.json');assert.equal(saved.schema,'axurecraft-canvas@8');
  assert.deepEqual(saved.paragraphStyles,[
   {id:'isolated',content:0,paragraph:0,align:'left'},
   {id:'isolated',content:0,paragraph:2,align:'center'},

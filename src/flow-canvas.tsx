@@ -1,3 +1,5 @@
+import {CanvasOpacityControls} from './canvas-opacity-controls.tsx';
+import {canvasOpacityEditable,setCanvasOpacity} from './canvas-opacity.ts';
 import {CanvasBatchSizeControls} from './canvas-batch-size-controls.tsx';
 import {CanvasTableControls} from './canvas-table-controls.tsx';
 import {canvasTableEditable,setCanvasTableTrack,resetCanvasTableTracks} from './canvas-table-tracks.ts';
@@ -202,6 +204,9 @@ export function FlowCanvas({page,sourceSha256,initialSession,onSessionChange}:{p
     {([['left','左对齐'],['center','水平居中'],['right','右对齐'],['top','顶对齐'],['middle','垂直居中'],['bottom','底对齐'],['horizontal','水平等距'],['vertical','垂直等距']] as [CanvasArrange,string][]).map(([mode,label])=><button key={mode} onClick={()=>arrange(mode)}>{label}</button>)}
    </>}
    {active?<><strong>{active.name||active.id}</strong>
+   <CanvasOpacityControls key={active.id} value={state.opacities?.find(e=>e.id===active.id)?.opacity} disabled={!canvasOpacityEditable(active.id,index)||layerLocked(active.id,state.layers,index)}
+    onChange={value=>{try{commit(setCanvasOpacity(page,state,active.id,value));}catch(error){setMessage(String(error));}}}/>
+   {!canvasOpacityEditable(active.id,index)&&<p>整组、动态对象和外部框架暂不支持不透明度编辑。</p>}
    <p>坐标相对父容器</p>
    {(['x','y'] as const).map(axis=><label key={axis}>{axis.toUpperCase()}<input aria-label={axis.toUpperCase()} type="number" disabled={!canvasMovable(active.id,index)||layerLocked(active.id,state.layers,index)} key={active.id+':'+active[axis]} defaultValue={active[axis]} onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur();}} onBlur={e=>{const n=e.target.valueAsNumber;e.target.value=String(active[axis]);if(!Number.isFinite(n))return;const next=new Map(moves.map(m=>[m.id,m]));next.set(active.id,{id:active.id,x:active.x,y:active.y,[axis]:n});commit({...state,moves:[...next.values()]});}}/></label>)}
    {(['width','height'] as const).map(axis=><label key={axis}>{axis==='width'?'W':'H'}<input aria-label={axis==='width'?'W':'H'} type="number" min={1} disabled={!canvasResizable(active.id,index)||layerLocked(active.id,state.layers,index)} key={active.id+':'+active[axis]} defaultValue={active[axis]} onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur();}} onBlur={e=>{const n=e.target.valueAsNumber;e.target.value=String(active[axis]);if(!Number.isFinite(n)||n<1){setMessage('尺寸必须大于等于 1');return;}resize(active.id,{width:axis==='width'?n:lock?active.width*n/active.height:active.width,height:axis==='height'?n:lock?active.height*n/active.width:active.height});}}/></label>)}

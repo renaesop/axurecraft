@@ -1,3 +1,5 @@
+import {CanvasTableControls} from './canvas-table-controls.tsx';
+import {canvasTableEditable,setCanvasTableTrack,resetCanvasTableTracks} from './canvas-table-tracks.ts';
 import {setCanvasParagraphAlignment,sameParagraph,type ParagraphAlignment} from './canvas-paragraph.ts';
 import {canvasSessionDirty,type CanvasSession} from './canvas-session.ts';
 import {CanvasImportReader} from './canvas-import.ts';
@@ -198,8 +200,12 @@ export function FlowCanvas({page,sourceSha256,initialSession,onSessionChange}:{p
    <p>坐标相对父容器</p>
    {(['x','y'] as const).map(axis=><label key={axis}>{axis.toUpperCase()}<input aria-label={axis.toUpperCase()} type="number" disabled={!canvasMovable(active.id,index)||layerLocked(active.id,state.layers,index)} key={active.id+':'+active[axis]} defaultValue={active[axis]} onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur();}} onBlur={e=>{const n=e.target.valueAsNumber;e.target.value=String(active[axis]);if(!Number.isFinite(n))return;const next=new Map(moves.map(m=>[m.id,m]));next.set(active.id,{id:active.id,x:active.x,y:active.y,[axis]:n});commit({...state,moves:[...next.values()]});}}/></label>)}
    {(['width','height'] as const).map(axis=><label key={axis}>{axis==='width'?'W':'H'}<input aria-label={axis==='width'?'W':'H'} type="number" min={1} disabled={!canvasResizable(active.id,index)||layerLocked(active.id,state.layers,index)} key={active.id+':'+active[axis]} defaultValue={active[axis]} onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur();}} onBlur={e=>{const n=e.target.valueAsNumber;e.target.value=String(active[axis]);if(!Number.isFinite(n)||n<1){setMessage('尺寸必须大于等于 1');return;}resize(active.id,{width:axis==='width'?n:lock?active.width*n/active.height:active.width,height:axis==='height'?n:lock?active.height*n/active.width:active.height});}}/></label>)}
+   {active.table&&<><CanvasTableControls key={active.id} widget={active} disabled={!canvasTableEditable(active.id,index)||layerLocked(active.id,state.layers,index)} edited={!!state.tables?.some(t=>t.id===active.id)}
+    onChange={(axis,track,value)=>{try{commit(setCanvasTableTrack(page,state,active.id,axis,track,value));}catch(error){setMessage(String(error));}}}
+    onReset={()=>{try{commit(resetCanvasTableTracks(page,state,active.id));}catch(error){setMessage(String(error));}}}/>
+    {!canvasTableEditable(active.id,index)&&<p>仅支持未旋转的静态表格、正数轨道和普通文字单元格。</p>}</>}
    <label><input type="checkbox" checked={lock} onChange={e=>setLock(e.target.checked)}/>锁定宽高比</label>
-   {!canvasResizable(active.id,index)&&<p>此对象暂不支持尺寸编辑</p>}
+   {!canvasResizable(active.id,index)&&<p>{canvasTableEditable(active.id,index)?'表格尺寸通过行高和列宽调整':'此对象暂不支持尺寸编辑'}</p>}
    {!canvasMovable(active.id,index)&&<p>此对象的位置为只读</p>}
    {active.content.flatMap((c,ci)=>c.kind==='text'?c.paragraphs.flatMap((p,pi)=>p.runs.map((run,ri)=><label key={ci+':'+pi+':'+ri}>文字 {ci+1}.{pi+1}.{ri+1}<textarea aria-label={'文字 '+(ci+1)+'.'+(pi+1)+'.'+(ri+1)} disabled={!canvasTextEditable(active.id,index)||layerLocked(active.id,state.layers,index)} value={run.text} onChange={e=>{const edit={id:active.id,content:ci,paragraph:pi,run:ri,text:e.target.value};commit({...state,texts:[...state.texts.filter(t=>!(t.id===edit.id&&t.content===ci&&t.paragraph===pi&&t.run===ri)),edit]});}}/></label>)):[])}
    {active.content.flatMap((c,ci)=>c.kind==='text'?c.paragraphs.map((_p,pi)=>{

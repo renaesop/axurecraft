@@ -1,3 +1,5 @@
+import {canvasParagraphCase} from '../tests/fixtures/canvas-paragraph.ts';
+import {checkCanvasParagraphs} from './canvas-paragraph-check.ts';
 import {canvasEmptyProject} from '../tests/fixtures/canvas-empty.ts';
 import {canvasTextStyleCase} from '../tests/fixtures/canvas-text-style.ts';
 import {checkCanvasTextStyles} from './canvas-text-style-check.ts';
@@ -23,7 +25,7 @@ const fixture=canvasResizeCase(),native=convertRp9(connectorLabelsFile()).projec
 const selectionFixture=canvasSelectionCase();selectionFixture.id='selection';selectionFixture.name='多选排列';
 const objectsFixture=canvasObjectsCase();objectsFixture.id='objects';objectsFixture.name='对象增删';
 const layersFixture=canvasLayersCase();layersFixture.id='layers';layersFixture.name='图层验证';
-project.pages=[fixture,native,selectionFixture,objectsFixture,layersFixture,...canvasPageSessionCases(),canvasTextStyleCase()];const out=resolve('output/flow-canvas-check');mkdirSync(out,{recursive:true});
+project.pages=[fixture,native,selectionFixture,objectsFixture,layersFixture,...canvasPageSessionCases(),canvasTextStyleCase(),canvasParagraphCase()];const out=resolve('output/flow-canvas-check');mkdirSync(out,{recursive:true});
 await writeFlowCanvas(project,out);
 await writeFlowCanvas(canvasEmptyProject(),join(out,'empty'));
 await writeFlowCanvas(canvasEmptyProject(true),join(out,'blank'));
@@ -411,6 +413,7 @@ try{
  await page.getByRole('status').filter({hasText:'画布已恢复'}).waitFor();await expectX(380);assert.equal(await unloadBlocked(),false);
 
  await checkCanvasTextStyles(page,out);
+ await checkCanvasParagraphs(page,out);
  await page.goto(pathToFileURL(join(out,'empty/index.html')).href);
  await page.getByRole('status').waitFor();
  assert.equal(await page.getByRole('status').count(),1,'empty project must render a status instead of crashing');
@@ -426,6 +429,6 @@ try{
  await page.reload();await page.getByLabel('打开画布',{exact:true}).setInputFiles(join(out,'blank.canvas.json'));
  await page.getByRole('status').filter({hasText:'画布已恢复'}).waitFor();assert.equal(await page.locator('[data-object-id]').count(),1);
  assert.deepEqual(errors,[]);assert.deepEqual(externalRequests,[]);
- const report={textRunStyles:true,textStyleLocks:true,textStyleSaveReload:true,textStyleInvalidImport:true,emptyProjects:true,blankPageEditing:true,unsavedWarning:true,pageSessionIsolation:true,selectionShortcuts:true,layerPaintOrder:true,layerVisibility:true,layerLocks:true,layerSaveReload:true,objectCreation:true,copyGroupIds:true,deleteCascade:true,objectUndoRedo:true,objectSaveReload:true,marqueeSelection:true,multiDrag:true,allAlignments:true,equalGapDistribution:true,batchSaveReload:true,ancestorDeduplication:true,sizeInspector:true,resizeHandles:true,groupResize:true,aspectRatio:true,resizeSaveReload:true,keyboardNudge:true,keyboardUndoRedo:true,inputKeyboardIsolation:true,textEditing:true,undoRedo:true,positionInspector:true,wholeCanvasObjects:expected.size,reactComponents:true,initialGeometry:true,dragNode:true,dragGroup:true,freeEnd:true,isolatedObject:true,tableCells:4,saveReload:true,conflictRejected:true,nativeLabels:true,hiddenGroups:true,externalFramesInert:true,selectValues:true,multipleSelections:true,errors};
+ const report={paragraphAlignment:true,paragraphSaveReload:true,paragraphInvalidImport:true,textRunStyles:true,textStyleLocks:true,textStyleSaveReload:true,textStyleInvalidImport:true,emptyProjects:true,blankPageEditing:true,unsavedWarning:true,pageSessionIsolation:true,selectionShortcuts:true,layerPaintOrder:true,layerVisibility:true,layerLocks:true,layerSaveReload:true,objectCreation:true,copyGroupIds:true,deleteCascade:true,objectUndoRedo:true,objectSaveReload:true,marqueeSelection:true,multiDrag:true,allAlignments:true,equalGapDistribution:true,batchSaveReload:true,ancestorDeduplication:true,sizeInspector:true,resizeHandles:true,groupResize:true,aspectRatio:true,resizeSaveReload:true,keyboardNudge:true,keyboardUndoRedo:true,inputKeyboardIsolation:true,textEditing:true,undoRedo:true,positionInspector:true,wholeCanvasObjects:expected.size,reactComponents:true,initialGeometry:true,dragNode:true,dragGroup:true,freeEnd:true,isolatedObject:true,tableCells:4,saveReload:true,conflictRejected:true,nativeLabels:true,hiddenGroups:true,externalFramesInert:true,selectValues:true,multipleSelections:true,errors};
  writeFileSync(join(out,'validation.json'),JSON.stringify(report,null,2));console.log(report);
 }finally{await browser.close();}

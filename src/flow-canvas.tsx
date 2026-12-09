@@ -1,3 +1,4 @@
+import {setCanvasParagraphAlignment,sameParagraph,type ParagraphAlignment} from './canvas-paragraph.ts';
 import {canvasSessionDirty,type CanvasSession} from './canvas-session.ts';
 import {CanvasImportReader} from './canvas-import.ts';
 import {CanvasTextStyleControls} from './canvas-text-style-controls.tsx';
@@ -201,6 +202,14 @@ export function FlowCanvas({page,sourceSha256,initialSession,onSessionChange}:{p
    {!canvasResizable(active.id,index)&&<p>此对象暂不支持尺寸编辑</p>}
    {!canvasMovable(active.id,index)&&<p>此对象的位置为只读</p>}
    {active.content.flatMap((c,ci)=>c.kind==='text'?c.paragraphs.flatMap((p,pi)=>p.runs.map((run,ri)=><label key={ci+':'+pi+':'+ri}>文字 {ci+1}.{pi+1}.{ri+1}<textarea aria-label={'文字 '+(ci+1)+'.'+(pi+1)+'.'+(ri+1)} disabled={!canvasTextEditable(active.id,index)||layerLocked(active.id,state.layers,index)} value={run.text} onChange={e=>{const edit={id:active.id,content:ci,paragraph:pi,run:ri,text:e.target.value};commit({...state,texts:[...state.texts.filter(t=>!(t.id===edit.id&&t.content===ci&&t.paragraph===pi&&t.run===ri)),edit]});}}/></label>)):[])}
+   {active.content.flatMap((c,ci)=>c.kind==='text'?c.paragraphs.map((_p,pi)=>{
+    const target={id:active.id,content:ci,paragraph:pi},align=state.paragraphStyles?.find(e=>sameParagraph(e,target))?.align??'';
+    return <label key={active.id+':paragraph:'+ci+':'+pi}>段落对齐 {ci+1}.{pi+1}<select aria-label={'段落对齐 '+(ci+1)+'.'+(pi+1)}
+     disabled={!canvasTextEditable(active.id,index)||layerLocked(active.id,state.layers,index)} value={align}
+     onChange={e=>{try{commit(setCanvasParagraphAlignment(page,state,target,e.target.value?e.target.value as ParagraphAlignment:null));}catch(error){setMessage(String(error));}}}>
+     <option value="">原样</option><option value="left">左对齐</option><option value="center">居中</option><option value="right">右对齐</option><option value="justify">两端对齐</option>
+    </select></label>;
+   }):[])}
    {active.content.flatMap((c,ci)=>c.kind==='text'?c.paragraphs.flatMap((p,pi)=>p.runs.map((_run,ri)=><CanvasTextStyleControls
     key={active.id+':style:'+ci+':'+pi+':'+ri} target={{id:active.id,content:ci,paragraph:pi,run:ri}} styles={state.textStyles}
     disabled={!canvasTextEditable(active.id,index)||layerLocked(active.id,state.layers,index)}

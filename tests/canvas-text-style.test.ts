@@ -70,15 +70,15 @@ test('copy bakes independent styles and deletion clears style references includi
  assert.doesNotThrow(()=>editCanvas(page,deleteCanvasObjects(page,groupStyle,['group'])));
 });
 
-test('version 6 persists text styles and locks, rejects conflicts, and reads versions 1–5',()=>{
+test('current documents persist text styles and locks, reject conflicts, and read versions 1–6',()=>{
  const page=canvasTextStyleCase();let state=setCanvasTextStyle(page,empty,target,{color:'#abcdef'});
  state=setLayerFlag(page,state,['isolated'],'locked',true);
- const saved=saveCanvasState(page,'sha',state);assert.equal(saved.schema,'axurecraft-canvas@6');
+ const saved=saveCanvasState(page,'sha',state);assert.equal(saved.schema,'axurecraft-canvas@7');
  assert.deepEqual(saved.textStyles,[{...target,css:{color:'#abcdef'}}]);
  const restored=restoreCanvasState(JSON.stringify(saved),page,'sha');assert.deepEqual(restored,state);
  assert.deepEqual(saveCanvasState(page,'sha',restored),saved);
  assert.throws(()=>restoreCanvasState(JSON.stringify(saved),page,'different'),/conflict/);
- for(const version of [2,3,4,5]){
+ for(const version of [2,3,4,5,6]){
   const legacy={schema:'axurecraft-canvas@'+version,sourceSha256:'sha',pageId:page.id,baseline:JSON.stringify(page),moves:[],texts:[],sizes:[]};
   assert.deepEqual(restoreCanvasState(JSON.stringify(legacy),page,'sha'),empty);
  }

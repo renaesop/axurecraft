@@ -20,7 +20,8 @@ export function createCanvasObject(page:Page,state:CanvasState,id:string,tool:Ca
  editCanvas(page,next);return next;
 }
 export function duplicateCanvasObjects(page:Page,state:CanvasState,ids:string[],fresh:()=>string):{state:CanvasState;ids:string[]} {
- const current=editCanvas(page,{...state,...(state.layers?{layers:{...state.layers,hidden:[]}}:{})}),index=canvasIndex(current),roots=selectionRoots(ids,index);
+ // Keep label offsets as records for copies: baking them into geometry loses them on reroute.
+ const current=editCanvas(page,{...state,connectorLabels:undefined,...(state.layers?{layers:{...state.layers,hidden:[]}}:{})}),index=canvasIndex(current),roots=selectionRoots(ids,index);
  assertLayerEditable(roots,state.layers,index);
  if(!roots.length||roots.some(id=>!canvasMovable(id,index)||!staticCanvasObject(index.get(id)!.widget)))throw new Error('Unsupported canvas copy');
  const copies=roots.map(id=>({parent:index.get(id)!.parent,widget:structuredClone(index.get(id)!.widget)})),map=new Map<string,string>(),used=new Set(canvasIndex(canvasBase(page,state.objects)).keys());
@@ -46,7 +47,8 @@ export function duplicateCanvasObjects(page:Page,state:CanvasState,ids:string[],
  const objects=state.objects??{added:[],removed:[]};
  const moves=[...state.moves,...copies.map(c=>({id:c.widget.id,x:c.widget.x,y:c.widget.y}))];
  const sizes=[...state.sizes??[],...copies.filter(c=>canvasResizable(c.widget.id,relocated)).map(c=>({id:c.widget.id,width:c.widget.width,height:c.widget.height}))];
- const next={...state,moves,sizes,objects:{...objects,added:[...objects.added,...JSON.parse(JSON.stringify(copies))]}};
+ const connectorLabels=state.connectorLabels?[...state.connectorLabels,...state.connectorLabels.filter(e=>map.has(e.id)).map(e=>({...e,id:map.get(e.id)!}))]:undefined;
+ const next={...state,moves,sizes,...(connectorLabels?{connectorLabels}:{}),objects:{...objects,added:[...objects.added,...JSON.parse(JSON.stringify(copies))]}};
  const base=canvasBase(page,next.objects);if(state.layers){
   const layers=reconcileLayers(base,state.layers,canvasIndex(base))!;
   if(layers.hidden)layers.hidden.push(...(state.layers.hidden??[]).filter(id=>map.has(id)).map(id=>map.get(id)!));
@@ -64,7 +66,7 @@ export function deleteCanvasObjects(page:Page,state:CanvasState,ids:string[]):Ca
  const objects=state.objects??{added:[],removed:[]};
  // Remove descendants through their root; do not record table cells as independent deletions.
  const removed=selectionRoots([...deleted],index);
- const next={...state,moves:state.moves.filter(e=>!deleted.has(e.id)),texts:state.texts.filter(e=>!deleted.has(e.id)),...(state.opacities?{opacities:state.opacities.filter(e=>!deleted.has(e.id))}:{}),...(state.textStyles?{textStyles:state.textStyles.filter(e=>!deleted.has(e.id))}:{}),...(state.paragraphStyles?{paragraphStyles:state.paragraphStyles.filter(e=>!deleted.has(e.id))}:{}),...(state.tables?{tables:state.tables.filter(e=>!deleted.has(e.id))}:{}),sizes:(state.sizes??[]).filter(e=>!deleted.has(e.id)),objects:{...objects,removed:[...new Set([...objects.removed,...removed])]}};
+ const next={...state,moves:state.moves.filter(e=>!deleted.has(e.id)),texts:state.texts.filter(e=>!deleted.has(e.id)),...(state.connectorLabels?{connectorLabels:state.connectorLabels.filter(e=>!deleted.has(e.id))}:{}),...(state.opacities?{opacities:state.opacities.filter(e=>!deleted.has(e.id))}:{}),...(state.textStyles?{textStyles:state.textStyles.filter(e=>!deleted.has(e.id))}:{}),...(state.paragraphStyles?{paragraphStyles:state.paragraphStyles.filter(e=>!deleted.has(e.id))}:{}),...(state.tables?{tables:state.tables.filter(e=>!deleted.has(e.id))}:{}),sizes:(state.sizes??[]).filter(e=>!deleted.has(e.id)),objects:{...objects,removed:[...new Set([...objects.removed,...removed])]}};
  const base=canvasBase(page,next.objects);if(state.layers)Object.assign(next,{layers:reconcileLayers(base,state.layers,canvasIndex(base))});
  editCanvas(page,next);return next;
 }

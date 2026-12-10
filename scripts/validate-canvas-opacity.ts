@@ -55,7 +55,7 @@ try{
  await choose(swatch);await fill('80');assert.equal(await alpha(copy),'0.333');await button('删除对象').click();
  const deleted=await save('opacity-deleted.canvas.json');assert.ok(!deleted.opacities.some((r:{id:string})=>r.id===swatch));
  await button('撤销').click();await choose(swatch);await fill('0');await button('锁定对象').click();assert.equal(await input().isDisabled(),true);
- const saved=await save('opacity.canvas.json');assert.equal(saved.schema,'axurecraft-canvas@9');
+ const saved=await save('opacity.canvas.json');assert.equal(saved.schema,'axurecraft-canvas@10');
  assert.deepEqual(saved.opacities,[{id:swatch,opacity:0},{id:'start',opacity:.4},{id:'table',opacity:.5},{id:'cell-0',opacity:.25},{id:'entry-check',opacity:.6}]);
  await page.getByLabel('页面',{exact:true}).selectOption('opacity-second');assert.equal(await alpha(swatch),'0.8');
  await page.getByLabel('页面',{exact:true}).selectOption('opacity');await choose(swatch);assert.equal(await alpha(swatch),'0');assert.equal(await input().isDisabled(),true);

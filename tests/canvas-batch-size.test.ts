@@ -45,7 +45,7 @@ test('mixed parent selections keep local positions and preserve other canvas edi
  const edited=editCanvas(page,next);
  assert.deepEqual(bounds(edited,'arrange-0'),[-50,25,100,30]);assert.deepEqual(bounds(edited,'nested-a'),[10,20,100,30]);
  assert.deepEqual(next.texts,state.texts);assert.deepEqual(next.textStyles,state.textStyles);assert.deepEqual(next.paragraphStyles,state.paragraphStyles);assert.deepEqual(next.tables,state.tables);
- const saved=saveCanvasState(page,'sha',next);assert.equal(saved.schema,'axurecraft-canvas@10');
+ const saved=saveCanvasState(page,'sha',next);assert.equal(saved.schema,'axurecraft-canvas@11');
  assert.deepEqual(saved.sizes,[{id:'arrange-0',width:100,height:30},{id:'nested-a',width:100,height:30}]);
  const restored=restoreCanvasState(JSON.stringify(saved),page,'sha');assert.deepEqual(restored,next);assert.deepEqual(saveCanvasState(page,'sha',restored),saved);
  assert.deepEqual(state,before);

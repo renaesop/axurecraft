@@ -1,3 +1,5 @@
+import {CanvasConnectorLabelControls} from './canvas-connector-label-controls.tsx';
+import {canvasConnectorLabelEditable,setCanvasConnectorLabel} from './canvas-connector-label.ts';
 import {CanvasOpacityControls} from './canvas-opacity-controls.tsx';
 import {canvasOpacityEditable,setCanvasOpacity} from './canvas-opacity.ts';
 import {CanvasBatchSizeControls} from './canvas-batch-size-controls.tsx';
@@ -204,6 +206,9 @@ export function FlowCanvas({page,sourceSha256,initialSession,onSessionChange}:{p
     {([['left','左对齐'],['center','水平居中'],['right','右对齐'],['top','顶对齐'],['middle','垂直居中'],['bottom','底对齐'],['horizontal','水平等距'],['vertical','垂直等距']] as [CanvasArrange,string][]).map(([mode,label])=><button key={mode} onClick={()=>arrange(mode)}>{label}</button>)}
    </>}
    {active?<><strong>{active.name||active.id}</strong>
+   {active.connection&&<><CanvasConnectorLabelControls key={active.id} value={state.connectorLabels?.find(e=>e.id===active.id)} disabled={!canvasConnectorLabelEditable(active.id,index)||layerLocked(active.id,state.layers,index)}
+    onChange={offset=>{try{commit(setCanvasConnectorLabel(page,state,active.id,offset));}catch(error){setMessage(String(error));}}}/>
+    {!canvasConnectorLabelEditable(active.id,index)&&<p>仅支持具有标签几何和固定文字框的静态、未旋转连线。</p>}</>}
    <CanvasOpacityControls key={active.id} value={state.opacities?.find(e=>e.id===active.id)?.opacity} disabled={!canvasOpacityEditable(active.id,index)||layerLocked(active.id,state.layers,index)}
     onChange={value=>{try{commit(setCanvasOpacity(page,state,active.id,value));}catch(error){setMessage(String(error));}}}/>
    {!canvasOpacityEditable(active.id,index)&&<p>整组、动态对象和外部框架暂不支持不透明度编辑。</p>}

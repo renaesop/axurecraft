@@ -46,7 +46,7 @@ export async function checkCanvasTextStyles(page:Page,out:string):Promise<void> 
  await button('删除对象').click();assert.equal(await page.locator('[id="isolated"]').count(),0);
  await button('撤销').click();assert.equal((await appearance()).size,'32px');
  await choose('isolated');await button('锁定对象').click();assert.equal(await input('字号').isDisabled(),true);
- const saved=await save('styles.canvas.json');assert.equal(saved.schema,'axurecraft-canvas@9');
+ const saved=await save('styles.canvas.json');assert.equal(saved.schema,'axurecraft-canvas@10');
  assert.deepEqual(saved.textStyles,[
   {id:'isolated',content:0,paragraph:0,run:0,css:{'font-size':'32px','font-family':'monospace',color:'#abcdef','font-weight':'normal','font-style':'italic','text-decoration':'underline'}},
   {id:'cell-0',content:0,paragraph:0,run:0,css:{color:'#112233'}},

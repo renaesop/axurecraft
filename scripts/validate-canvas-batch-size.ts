@@ -51,7 +51,7 @@ try{
  await choose(ids);await button('复制对象').click();const copies=await page.locator('[data-object-id][aria-pressed=true]').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('data-object-id')!));assert.equal(copies.length,3);
  assert.deepEqual(await dimensions(copies),[['400px','200px'],['130px','75px'],['130px','75px']]);
  await fill('批量宽度','150');await button('删除对象').click();assert.equal(await page.locator(`[id="${copies[0]}"]`).count(),0);await button('撤销').click();assert.deepEqual(await dimensions(copies),[['150px','200px'],['150px','75px'],['150px','75px']]);
- const saved=await save('batch.canvas.json');assert.equal(saved.schema,'axurecraft-canvas@9');
+ const saved=await save('batch.canvas.json');assert.equal(saved.schema,'axurecraft-canvas@10');
  assert.deepEqual(saved.sizes.filter((s:{id:string})=>ids.includes(s.id)),[{id:'arrange-1',width:130,height:75},{id:'arrange-2',width:130,height:75},{id:'arrange-0',width:400,height:200}]);
  // The late failure follows a valid first resize in the same batch and must roll it all back.
  await input('页面').selectOption('batch-legacy');await choose(['arrange-0','entry']);await fill('批量宽度','100');await page.getByRole('status').filter({hasText:'Regenerate'}).waitFor();

@@ -60,7 +60,7 @@ try{
  await choose('table');await button('删除对象').click();assert.equal(await page.locator('#cell-edge').count(),0);
  const deleted=await save('deleted.canvas.json');assert.ok(!deleted.tables.some((t:{id:string})=>t.id==='table'));
  await button('撤销').click();await choose('table');await button('锁定对象').click();
- const saved=await save('tracks.canvas.json');assert.equal(saved.schema,'axurecraft-canvas@10');
+ const saved=await save('tracks.canvas.json');assert.equal(saved.schema,'axurecraft-canvas@11');
  assert.deepEqual(saved.tables,[{id:'table',rowHeights:[40,60],columnWidths:[120,150]},{id:'nested-table',rowHeights:[40,50],columnWidths:[110,120]}]);
  await input('页面').selectOption('other-table-page');await choose('table');assert.equal(await input('列宽 1').inputValue(),'80');
  await input('页面').selectOption('table-tracks');await choose('table');assert.equal(await input('列宽 1').inputValue(),'120');assert.equal(await input('列宽 1').isDisabled(),true);

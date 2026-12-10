@@ -77,7 +77,7 @@ test('copies retain independent paragraph styles and delete removes descendant r
 test('current documents persist paragraph alignment and locks and reads literal version 6 text styles',()=>{
  const page=canvasParagraphCase();let state=setCanvasParagraphAlignment(page,{moves:[],texts:[]},target,'justify');
  state=setLayerFlag(page,state,['isolated'],'locked',true);
- const saved=saveCanvasState(page,'sha',state);assert.equal(saved.schema,'axurecraft-canvas@10');
+ const saved=saveCanvasState(page,'sha',state);assert.equal(saved.schema,'axurecraft-canvas@11');
  assert.deepEqual(saved.paragraphStyles,[{id:'isolated',content:0,paragraph:0,align:'justify'}]);
  const restored=restoreCanvasState(JSON.stringify(saved),page,'sha');assert.deepEqual(restored,state);
  assert.equal(paragraph(editCanvas(page,restored)).css['text-align'],'justify');

@@ -74,7 +74,7 @@ test('copies bake independent opacity and deletion clears removed objects and de
 test('current version saves opacity with literal records, locks and old version 8 tracks survive migration',()=>{
  const [page]=canvasOpacityCases();let state=setCanvasOpacity(page,empty,swatch,0);
  state=setLayerFlag(page,state,[swatch],'locked',true);
- const saved=saveCanvasState(page,'sha',state);assert.equal(saved.schema,'axurecraft-canvas@10');assert.deepEqual(saved.opacities,[{id:'opacity-swatch',opacity:0}]);
+ const saved=saveCanvasState(page,'sha',state);assert.equal(saved.schema,'axurecraft-canvas@11');assert.deepEqual(saved.opacities,[{id:'opacity-swatch',opacity:0}]);
  const restored=restoreCanvasState(JSON.stringify(saved),page,'sha');assert.deepEqual(restored,state);assert.deepEqual(saveCanvasState(page,'sha',restored),saved);
  const legacy={schema:'axurecraft-canvas@8',sourceSha256:'sha',pageId:'opacity',baseline:JSON.stringify(page),moves:[],texts:[],sizes:[],tables:[{id:'table',rowHeights:[45,65],columnWidths:[100,160]}],paragraphStyles:[{id:'isolated',content:0,paragraph:0,align:'right'}]};
  const previous=restoreCanvasState(JSON.stringify(legacy),page,'sha');

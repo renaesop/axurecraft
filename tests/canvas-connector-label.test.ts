@@ -71,7 +71,7 @@ test('label editing preserves text styles and locks, while unsupported layouts r
 
 test('current documents save literal label offsets and read version 9 opacity',()=>{
  const [page]=canvasConnectorLabelCases();let state=setCanvasConnectorLabel(page,empty,'label-straight',{x:-12.5,y:24});state=setLayerFlag(page,state,['label-straight'],'locked',true);
- const saved=saveCanvasState(page,'sha',state);assert.equal(saved.schema,'axurecraft-canvas@10');assert.deepEqual(saved.connectorLabels,[{id:'label-straight',x:-12.5,y:24}]);
+ const saved=saveCanvasState(page,'sha',state);assert.equal(saved.schema,'axurecraft-canvas@11');assert.deepEqual(saved.connectorLabels,[{id:'label-straight',x:-12.5,y:24}]);
  const restored=restoreCanvasState(JSON.stringify(saved),page,'sha');assert.deepEqual(restored,state);assert.deepEqual(saveCanvasState(page,'sha',restored),saved);
  const previous={schema:'axurecraft-canvas@9',sourceSha256:'sha',pageId:'connector-labels',baseline:JSON.stringify(page),moves:[],texts:[],sizes:[],opacities:[{id:'label-straight',opacity:.5}]};
  assert.deepEqual(restoreCanvasState(JSON.stringify(previous),page,'sha'),{moves:[],texts:[],opacities:[{id:'label-straight',opacity:.5}]});

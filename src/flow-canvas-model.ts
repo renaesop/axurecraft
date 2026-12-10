@@ -1,3 +1,4 @@
+import {canvasFreeEndMap,type CanvasFreeEnd} from './canvas-free-end.ts';
 import {applyCanvasConnectorLabels,type CanvasConnectorLabel} from './canvas-connector-label.ts';
 import {applyCanvasOpacities,type CanvasOpacity} from './canvas-opacity.ts';
 import {canvasTableBaseline,applyCanvasTableTracks,type CanvasTableTracks} from './canvas-table-tracks.ts';
@@ -47,6 +48,7 @@ export function canvasResizable(id:string,index:Map<string,CanvasEntry>):boolean
 function paintConnector(w:Widget,g:ConnectorGeometry):void {
  const old=w.connection!.geometry!,all=[g.start,...g.points,g.end,...g.controls??[]];
  const x=Math.min(...all.map(p=>p.x)),y=Math.min(...all.map(p=>p.y)),width=Math.max(...all.map(p=>p.x))-x,height=Math.max(...all.map(p=>p.y))-y;
+ if(![x,y,width,height].every(Number.isFinite))throw new Error('Canvas connector bounds overflow');
  const local=(p:Point)=>({x:p.x-x,y:p.y-y});
  for(const c of w.content){
   if(c.kind==='vector'){
@@ -58,15 +60,18 @@ function paintConnector(w:Widget,g:ConnectorGeometry):void {
   }else if(c.kind==='text'&&g.label&&old.label){
    // Preserve the native text panel's offset and rich text, not just its center.
    const left=parseFloat(c.css.left??'0'),top=parseFloat(c.css.top??'0');
-   c.css.left=`${left+w.x-old.label.x+g.label.x-x}px`;c.css.top=`${top+w.y-old.label.y+g.label.y-y}px`;
+   const nextLeft=left+w.x-old.label.x+g.label.x-x,nextTop=top+w.y-old.label.y+g.label.y-y;
+   if(![nextLeft,nextTop].every(Number.isFinite))throw new Error('Canvas connector label overflow');
+   c.css.left=`${nextLeft}px`;c.css.top=`${nextTop}px`;
   }
  }
  Object.assign(w,{x,y,width,height});w.connection!.geometry=g;
 }
 /** Moves are always evaluated from the baseline, avoiding cumulative rerouting drift. */
-export function moveCanvas(page:Page,moves:CanvasMove[],sizes:CanvasSize[]=[],tables?:CanvasTableTracks[]):Page {
+export function moveCanvas(page:Page,moves:CanvasMove[],sizes:CanvasSize[]=[],tables?:CanvasTableTracks[],freeEnds?:CanvasFreeEnd[]):Page {
  page=canvasTableBaseline(page,tables);
  const result=structuredClone(page),before=canvasIndex(page),after=canvasIndex(result),seen=new Set<string>();
+ const free=canvasFreeEndMap(freeEnds,before);
  const sizeMap=new Map<string,CanvasSize>();
  for(const size of sizes){
   if(!size||!Number.isFinite(size.width)||!Number.isFinite(size.height)||size.width<1||size.height<1||sizeMap.has(size.id)||!canvasResizable(size.id,before))throw new Error('Invalid or read-only canvas size');
@@ -103,6 +108,7 @@ export function moveCanvas(page:Page,moves:CanvasMove[],sizes:CanvasSize[]=[],ta
   const point=(p:Point)=>({x:p.x*sx,y:p.y*sy}),g=c.geometry;
   const scaled:ConnectorGeometry={...g,start:point(g.start),end:point(g.end),points:g.points.map(point),...(g.controls?{controls:g.controls.map(point) as [Point,Point]}:{}),...(g.label?{label:point(g.label)}:{})};
   const endpoint=(side:'start'|'end'):Point=>{
+   const override=free.get(id)?.[side];if(override)return point(override);
    const target=c[side].target,a=target?before.get(target):undefined,b=target?current.get(target):undefined;
    if(!a||!b)return scaled[side];
    if(a.absolute.x===b.absolute.x&&a.absolute.y===b.absolute.y&&old.origin.x===entry.origin.x&&old.origin.y===entry.origin.y&&a.widget.width===b.widget.width&&a.widget.height===b.widget.height)return g[side];
@@ -136,14 +142,14 @@ export function restoreCanvas(json:string,page:Page,sourceSha256:string):CanvasM
 
 /** Individual authored runs retain their original styles, links and paragraphs. */
 export interface CanvasTextEdit {id:string; content:number; paragraph:number; run:number; text:string}
-export interface CanvasState {moves:CanvasMove[]; texts:CanvasTextEdit[]; sizes?:CanvasSize[]; objects?:CanvasObjects; layers?:CanvasLayers; textStyles?:CanvasTextStyle[]; paragraphStyles?:CanvasParagraphStyle[]; tables?:CanvasTableTracks[]; opacities?:CanvasOpacity[]; connectorLabels?:CanvasConnectorLabel[]}
+export interface CanvasState {moves:CanvasMove[]; texts:CanvasTextEdit[]; sizes?:CanvasSize[]; objects?:CanvasObjects; layers?:CanvasLayers; textStyles?:CanvasTextStyle[]; paragraphStyles?:CanvasParagraphStyle[]; tables?:CanvasTableTracks[]; opacities?:CanvasOpacity[]; connectorLabels?:CanvasConnectorLabel[]; freeEnds?:CanvasFreeEnd[]}
 export function canvasTextEditable(id:string,index:Map<string,CanvasEntry>):boolean {
  let e=index.get(id);if(!e)return false;
  while(e){const w=e.widget;if(w.states||w.repeater||w.adaptive||w.variants||w.panel?.fixed)return false;e=e.parent?index.get(e.parent):undefined;}
  return true;
 }
 export function editCanvas(page:Page,state:CanvasState):Page {
- const result=moveCanvas(canvasBase(page,state.objects),state.moves,state.sizes,state.tables),index=canvasIndex(result),seen=new Set<string>();
+ const result=moveCanvas(canvasBase(page,state.objects),state.moves,state.sizes,state.tables,state.freeEnds),index=canvasIndex(result),seen=new Set<string>();
  for(const edit of state.texts){
   const key=JSON.stringify([edit.id,edit.content,edit.paragraph,edit.run]);
   if(typeof edit.text!=='string'||![edit.content,edit.paragraph,edit.run].every(n=>Number.isSafeInteger(n)&&n>=0)||seen.has(key)||!canvasTextEditable(edit.id,index))throw new Error('Invalid canvas text edit');
@@ -160,23 +166,23 @@ export function editCanvas(page:Page,state:CanvasState):Page {
 }
 export function saveCanvasState(page:Page,sourceSha256:string,state:CanvasState) {
  editCanvas(page,state);
- return {schema:'axurecraft-canvas@10',sourceSha256,pageId:page.id,baseline:JSON.stringify(page),moves:structuredClone(state.moves),texts:structuredClone(state.texts),sizes:structuredClone(state.sizes??[]),...(state.objects?{objects:structuredClone(state.objects)}:{}),...(state.layers?{layers:structuredClone(state.layers)}:{}),...(state.textStyles?.length?{textStyles:structuredClone(state.textStyles)}:{}),...(state.paragraphStyles?.length?{paragraphStyles:structuredClone(state.paragraphStyles)}:{}),...(state.tables?.length?{tables:structuredClone(state.tables)}:{}),...(state.opacities?.length?{opacities:structuredClone(state.opacities)}:{}),...(state.connectorLabels?.length?{connectorLabels:structuredClone(state.connectorLabels)}:{})};
+ return {schema:'axurecraft-canvas@11',sourceSha256,pageId:page.id,baseline:JSON.stringify(page),moves:structuredClone(state.moves),texts:structuredClone(state.texts),sizes:structuredClone(state.sizes??[]),...(state.objects?{objects:structuredClone(state.objects)}:{}),...(state.layers?{layers:structuredClone(state.layers)}:{}),...(state.textStyles?.length?{textStyles:structuredClone(state.textStyles)}:{}),...(state.paragraphStyles?.length?{paragraphStyles:structuredClone(state.paragraphStyles)}:{}),...(state.tables?.length?{tables:structuredClone(state.tables)}:{}),...(state.opacities?.length?{opacities:structuredClone(state.opacities)}:{}),...(state.freeEnds?.length?{freeEnds:structuredClone(state.freeEnds)}:{}),...(state.connectorLabels?.length?{connectorLabels:structuredClone(state.connectorLabels)}:{})};
 }
 export function restoreCanvasState(json:string,page:Page,sourceSha256:string):CanvasState {
  const d=JSON.parse(json);
  if(d?.schema==='axurecraft-canvas@1')return {moves:restoreCanvas(json,page,sourceSha256),texts:[]};
- if(!['axurecraft-canvas@2','axurecraft-canvas@3','axurecraft-canvas@4','axurecraft-canvas@5','axurecraft-canvas@6','axurecraft-canvas@7','axurecraft-canvas@8','axurecraft-canvas@9','axurecraft-canvas@10'].includes(d?.schema)||!Array.isArray(d.texts))throw new Error('Invalid canvas document');
+ if(!['axurecraft-canvas@2','axurecraft-canvas@3','axurecraft-canvas@4','axurecraft-canvas@5','axurecraft-canvas@6','axurecraft-canvas@7','axurecraft-canvas@8','axurecraft-canvas@9','axurecraft-canvas@10','axurecraft-canvas@11'].includes(d?.schema)||!Array.isArray(d.texts))throw new Error('Invalid canvas document');
  if(d.sourceSha256!==sourceSha256||d.pageId!==page.id||d.baseline!==JSON.stringify(page))throw new Error('Canvas baseline conflict');
- const objects=['axurecraft-canvas@4','axurecraft-canvas@5','axurecraft-canvas@6','axurecraft-canvas@7','axurecraft-canvas@8','axurecraft-canvas@9','axurecraft-canvas@10'].includes(d.schema)?d.objects as CanvasObjects|undefined:undefined,base=canvasBase(page,objects);
+ const objects=['axurecraft-canvas@4','axurecraft-canvas@5','axurecraft-canvas@6','axurecraft-canvas@7','axurecraft-canvas@8','axurecraft-canvas@9','axurecraft-canvas@10','axurecraft-canvas@11'].includes(d.schema)?d.objects as CanvasObjects|undefined:undefined,base=canvasBase(page,objects);
  const moves=restoreCanvas(JSON.stringify({...d,schema:'axurecraft-canvas@1',baseline:JSON.stringify(base)}),base,sourceSha256);
  const texts=d.texts.map((e:unknown)=>{
   if(!e||typeof e!=='object')throw new Error('Invalid canvas text edit');
   const t=e as CanvasTextEdit;
   return {id:t.id,content:t.content,paragraph:t.paragraph,run:t.run,text:t.text};
  });
- if(['axurecraft-canvas@3','axurecraft-canvas@4','axurecraft-canvas@5','axurecraft-canvas@6','axurecraft-canvas@7','axurecraft-canvas@8','axurecraft-canvas@9','axurecraft-canvas@10'].includes(d.schema)&&!Array.isArray(d.sizes))throw new Error('Invalid canvas sizes');
+ if(['axurecraft-canvas@3','axurecraft-canvas@4','axurecraft-canvas@5','axurecraft-canvas@6','axurecraft-canvas@7','axurecraft-canvas@8','axurecraft-canvas@9','axurecraft-canvas@10','axurecraft-canvas@11'].includes(d.schema)&&!Array.isArray(d.sizes))throw new Error('Invalid canvas sizes');
  const sizes=(d.schema!=='axurecraft-canvas@2'?d.sizes:undefined) as CanvasSize[]|undefined;
- const state={moves,texts,...(sizes?.length?{sizes}: {}),...(objects?{objects}:{}),...(['axurecraft-canvas@5','axurecraft-canvas@6','axurecraft-canvas@7','axurecraft-canvas@8','axurecraft-canvas@9','axurecraft-canvas@10'].includes(d.schema)&&d.layers!==undefined?{layers:d.layers as CanvasLayers}:{}),...(['axurecraft-canvas@6','axurecraft-canvas@7','axurecraft-canvas@8','axurecraft-canvas@9','axurecraft-canvas@10'].includes(d.schema)&&d.textStyles!==undefined?{textStyles:d.textStyles as CanvasTextStyle[]}:{}),...(['axurecraft-canvas@7','axurecraft-canvas@8','axurecraft-canvas@9','axurecraft-canvas@10'].includes(d.schema)&&d.paragraphStyles!==undefined?{paragraphStyles:d.paragraphStyles as CanvasParagraphStyle[]}:{}),...(['axurecraft-canvas@8','axurecraft-canvas@9','axurecraft-canvas@10'].includes(d.schema)&&d.tables!==undefined?{tables:d.tables as CanvasTableTracks[]}:{}),...(['axurecraft-canvas@9','axurecraft-canvas@10'].includes(d.schema)&&d.opacities!==undefined?{opacities:d.opacities as CanvasOpacity[]}:{}),...(d.schema==='axurecraft-canvas@10'&&d.connectorLabels!==undefined?{connectorLabels:d.connectorLabels as CanvasConnectorLabel[]}:{})};editCanvas(page,state);return state;
+ const state={moves,texts,...(d.schema==='axurecraft-canvas@11'&&d.freeEnds!==undefined?{freeEnds:d.freeEnds as CanvasFreeEnd[]}:{}),...(sizes?.length?{sizes}: {}),...(objects?{objects}:{}),...(['axurecraft-canvas@5','axurecraft-canvas@6','axurecraft-canvas@7','axurecraft-canvas@8','axurecraft-canvas@9','axurecraft-canvas@10','axurecraft-canvas@11'].includes(d.schema)&&d.layers!==undefined?{layers:d.layers as CanvasLayers}:{}),...(['axurecraft-canvas@6','axurecraft-canvas@7','axurecraft-canvas@8','axurecraft-canvas@9','axurecraft-canvas@10','axurecraft-canvas@11'].includes(d.schema)&&d.textStyles!==undefined?{textStyles:d.textStyles as CanvasTextStyle[]}:{}),...(['axurecraft-canvas@7','axurecraft-canvas@8','axurecraft-canvas@9','axurecraft-canvas@10','axurecraft-canvas@11'].includes(d.schema)&&d.paragraphStyles!==undefined?{paragraphStyles:d.paragraphStyles as CanvasParagraphStyle[]}:{}),...(['axurecraft-canvas@8','axurecraft-canvas@9','axurecraft-canvas@10','axurecraft-canvas@11'].includes(d.schema)&&d.tables!==undefined?{tables:d.tables as CanvasTableTracks[]}:{}),...(['axurecraft-canvas@9','axurecraft-canvas@10','axurecraft-canvas@11'].includes(d.schema)&&d.opacities!==undefined?{opacities:d.opacities as CanvasOpacity[]}:{}),...(['axurecraft-canvas@10','axurecraft-canvas@11'].includes(d.schema)&&d.connectorLabels!==undefined?{connectorLabels:d.connectorLabels as CanvasConnectorLabel[]}:{})};editCanvas(page,state);return state;
 }
 
 /** Update disjoint roots together, evaluating page geometry only before and after the batch. */

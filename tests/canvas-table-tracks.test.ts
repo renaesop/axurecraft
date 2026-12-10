@@ -96,7 +96,7 @@ test('locks, transformed or complex cells and missing connector geometry reject 
 test('version 8 saves locked table tracks alongside prior styles and reads literal version 7 data',()=>{
  const page=canvasTableTracksCase();let state=setCanvasTableTrack(page,{moves:[],texts:[],paragraphStyles:[{id:'cell-0',content:0,paragraph:0,align:'right'}]},'table','rowHeights',0,40);
  state=setLayerFlag(page,state,['table'],'locked',true);
- const saved=saveCanvasState(page,'sha',state);assert.equal(saved.schema,'axurecraft-canvas@10');
+ const saved=saveCanvasState(page,'sha',state);assert.equal(saved.schema,'axurecraft-canvas@11');
  assert.deepEqual(saved.tables,[{id:'table',rowHeights:[40,50],columnWidths:[80,120]}]);
  const restored=restoreCanvasState(JSON.stringify(saved),page,'sha');assert.deepEqual(restored,state);
  assert.equal(canvasIndex(editCanvas(page,restored)).get('table')!.widget.height,90);

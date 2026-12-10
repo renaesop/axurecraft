@@ -49,7 +49,7 @@ try{
  await button('撤销').click();await at('label-inner',780,115);
  for(const id of ['label-legacy','label-empty','label-dynamic']){await choose(id);assert.equal(await input(x).isDisabled(),true);}
  await choose('label-straight');await button('锁定对象').click();assert.equal(await input(x).isDisabled(),true);
- const saved=await save('labels.canvas.json');assert.equal(saved.schema,'axurecraft-canvas@10');
+ const saved=await save('labels.canvas.json');assert.equal(saved.schema,'axurecraft-canvas@11');
  assert.deepEqual(saved.connectorLabels,[{id:'label-straight',x:20,y:-15},{id:'label-elbow',x:-10,y:25},{id:'label-curve',x:12.5,y:-7},{id:'label-inner',x:30,y:-5},{id:edge,x:10,y:-5}]);
  await input('页面').selectOption('connector-labels-second');await at('label-straight',220,60);await input('页面').selectOption('connector-labels');await at('label-straight',290,45);
  await page.reload();await input('打开画布').setInputFiles(join(out,'labels.canvas.json'));await page.getByRole('status').filter({hasText:'画布已恢复'}).waitFor();
